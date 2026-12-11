@@ -28,6 +28,7 @@ require(__DIR__ . '/../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
 
 use local_curricmap\api\bindings;
+use local_curricmap\api\resources;
 use local_curricmap\local\contentmap;
 use local_curricmap\local\content_tree;
 use local_curricmap\local\matcher;

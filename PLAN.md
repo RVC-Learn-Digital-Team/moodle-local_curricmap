@@ -1150,6 +1150,35 @@ modality priors, outcome-to-body matching at scale, course-structure positional
 matching, two-way adversarial confirmation, grouping delegated sections under
 their parent row, grouplabel/unit filtering.
 
+### Coverage reporting and access — raised 2026-12-11
+
+- [ ] `coverage.php` needs much better reporting. Today it is a thin summary;
+      it should answer what is and is not mapped at a grain people can act on
+      (programme year, strand/module, course, section, activity), and show the
+      gaps rather than only the totals.
+- [ ] `coverage.php` must be usable by **editing teacher and above**, not site
+      administrators only. It is currently reached through
+      `admin_externalpage_setup`, so it is admin-only by construction: it needs
+      the same course-context entry the content mapper gained (course id in the
+      URL, `require_login($course)`, a capability check in course context)
+      alongside the site-wide view. Decide which capability gates it —
+      `local/curricmap:viewstaffmeta` is the natural candidate, since it already
+      means "may see curriculum metadata" and teachers hold it.
+- [ ] Denominator check while reworking it: `coverage::TEACHABLE_ROLES` has
+      previously excluded roles that the derive fallback now classifies, which
+      makes coverage over-report. Verify the denominator against a live
+      programme before trusting any percentage the page prints.
+
+### Content picker follow-ups — raised 2026-12-11
+
+- [ ] Tooltip on each selectable suggestion showing that node's Sofia code
+      (outcome, strand, session). NOTE before building: `contentmap::label()`
+      already emits `title (CODE) [role] — ancestor › path`, so in v0.37.0 the
+      code may already be on screen and a tooltip would be redundant. Confirm
+      against the v0.37.0 UI first; if the label is too long in practice, the
+      better fix may be shortening the visible label and moving the detail into
+      the tooltip, rather than adding one.
+
 ### M10 — Hardening (pre-pilot)
 
 - [ ] Webhook receiver (HMAC-signed, event_at dedupe) queuing adhoc sync
