@@ -265,31 +265,26 @@ class contentmap {
     }
 
     /**
-     * Title hints first, then body-text hints for nodes the title missed —
-     * the two-signal proposal list. Body hints keep their frombody flag so
-     * the picker can mark them.
+     * One ranked proposal list for a content location: name and body text
+     * carry equal weight, nothing is withheld for being a weak match, and
+     * anchors at or below this location's own rank first. Hints keep their
+     * frombody flag so the picker can mark them.
      *
      * @param string $name The location's name.
-     * @param string $bodytext The location's body text ('' skips the pass).
+     * @param string $bodytext The location's body text.
      * @param array $pool Candidate pool.
      * @param array $rules Matching rules.
-     * @return array Scored hints.
+     * @param array $inbranch UUIDs at or below the nearest anchor, as keys.
+     * @return array Ranked hints, best first.
      */
-    public static function merged_hints(string $name, string $bodytext, array $pool, array $rules): array {
-        $hints = matcher::match_title($name, $pool, $rules);
-        if ($bodytext === '') {
-            return $hints;
-        }
-        $seen = [];
-        foreach ($hints as $hint) {
-            $seen[$hint->candidate->node->uuid] = true;
-        }
-        foreach (matcher::match_body($bodytext, $pool, $rules) as $bodyhint) {
-            if (!isset($seen[$bodyhint->candidate->node->uuid])) {
-                $hints[] = $bodyhint;
-            }
-        }
-        return $hints;
+    public static function merged_hints(
+        string $name,
+        string $bodytext,
+        array $pool,
+        array $rules,
+        array $inbranch = []
+    ): array {
+        return matcher::content_rank($name, $bodytext, $pool, $inbranch, $rules);
     }
 
     /**

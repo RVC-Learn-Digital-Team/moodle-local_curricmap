@@ -48,6 +48,8 @@ class content_tree {
     private $mappable;
     /** @var array Candidate pools cached within the request. */
     private $pools = [];
+    /** @var array Subtree UUID sets of the nearest anchor, cached within the request. */
+    private $branches = [];
 
     /**
      * Prepare the structure without loading activity bodies.
@@ -245,8 +247,10 @@ class content_tree {
                     $cm->context, 'mod_book', 'chapter', (int) $chapter->id);
                 $chapteraddress = $address + ['component' => 'mod_book', 'subitemid' => $chapter->id];
                 $url = new \moodle_url('/mod/book/view.php', ['id' => $cm->id, 'chapterid' => $chapter->id]);
+                // Chapters hold no lazy-loaded children, so opening them here costs
+                // nothing and saves a click per chapter once Chapters is expanded.
                 $chapters .= \html_writer::start_tag('details', ['data-curricmap-branch' => 'h' . $chapter->id,
-                    'class' => 'curricmap-branch', 'id' => 'curricmap-h' . $chapter->id]);
+                    'class' => 'curricmap-branch', 'id' => 'curricmap-h' . $chapter->id, 'open' => 'open']);
                 $title = s($chapter->title);
                 if ($chapter->hidden) {
                     $title .= ' ' . \html_writer::span(get_string('hidden'), 'badge badge-secondary');
@@ -302,26 +306,46 @@ class content_tree {
      */
     private function row(string $key, string $name, ?\moodle_url $url, string $body, string $text,
             array $address, array $current, bool $mappable = true): string {
-        $resolved = bindings::resolve($address, bindings::RELATION_ANCHOR);
-        $roots = array_map(fn($b) => $b->nodeuuid, $resolved);
-        $nearestsection = $resolved ? (int) $resolved[0]->sectionid : 0;
-        if (!$current && $this->pendingroots && (!$nearestsection || $nearestsection === $this->pendingsectionid)) {
-            $roots = $this->pendingroots;
+        // The whole chain, not just its deepest level: the pool reaches as wide as the
+        // highest course-level anchor (usually the course's module or strand) so a
+        // neighbouring session's outcome can still be found, while the nearest anchor
+        // decides what ranks first. Unsaved parent choices count exactly like saved ones.
+        $chain = bindings::resolve_chain($address, bindings::RELATION_ANCHOR);
+        $levels = [];
+        foreach ($chain as $level) {
+            if (!empty($level[0]->courseid)) {
+                $levels[] = array_map(fn($b) => $b->nodeuuid, $level);
+            }
         }
+        $nearestsection = $chain ? (int) $chain[0][0]->sectionid : 0;
+        if (!$current && $this->pendingroots && (!$nearestsection || $nearestsection === $this->pendingsectionid)) {
+            array_unshift($levels, $this->pendingroots);
+        }
+        $near = $levels ? reset($levels) : [];
+        $roots = $levels ? end($levels) : [];
         $poolkey = implode(',', $roots);
         if (!isset($this->pools[$poolkey])) {
             $this->pools[$poolkey] = contentmap::filter_pool(
                 matcher::content_candidates($roots, array_merge(['strand'], contentmap::TARGET_ROLES), true), $this->nodetypes);
         }
         $pool = $this->pools[$poolkey];
-        $hints = contentmap::merged_hints($name, $text, $pool, matcher::rules());
+        $branchkey = implode(',', $near);
+        if (!isset($this->branches[$branchkey])) {
+            $subtree = [];
+            foreach (matcher::content_candidates($near, null, true) as $candidate) {
+                $subtree[$candidate->node->uuid] = true;
+            }
+            $this->branches[$branchkey] = $subtree;
+        }
+        $hints = contentmap::merged_hints($name, $text, $pool, matcher::rules(), $this->branches[$branchkey]);
         $namehtml = $url ? \html_writer::link($url, s($name), ['target' => '_blank', 'rel' => 'noopener']) : s($name);
         $preview = $body !== '' ? $body : \html_writer::tag('p', get_string('contentmapping_notext', 'local_curricmap'));
         $preview = \html_writer::tag('details', \html_writer::tag('summary',
             get_string('contentmapping_content', 'local_curricmap')) . \html_writer::div($preview, 'curricmap-preview-body'),
             ['data-curricmap-preview' => $key, 'open' => 'open']);
         $left = \html_writer::tag('strong', $namehtml) . $preview;
-        $right = $mappable ? content_picker::editor($key, $current, $hints, $pool, $name, $text)
+        $filtered = (bool) $this->nodetypes;
+        $right = $mappable ? content_picker::editor($key, $current, $hints, $pool, $name, $text, $filtered)
             : \html_writer::tag('p', get_string('contentmapping_typedisabled', 'local_curricmap'));
         return \html_writer::div(\html_writer::div($left, 'curricmap-cell-name')
             . \html_writer::div($right, 'curricmap-cell-proposal'), 'curricmap-row', ['data-content-key' => $key]);

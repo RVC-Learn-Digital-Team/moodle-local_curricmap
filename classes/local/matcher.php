@@ -258,6 +258,97 @@ class matcher {
     }
 
     /**
+     * One lowercase, single-spaced word run for substring tests, padded with
+     * spaces so a comparison can only ever land on whole words.
+     *
+     * @param string $text Text to flatten.
+     * @return string Flattened text.
+     */
+    public static function flatten(string $text): string {
+        $decoded = html_entity_decode($text, ENT_QUOTES | ENT_HTML5);
+        $lower = \core_text::strtolower(self::normalise($decoded));
+        return ' ' . trim((string) preg_replace('/[^a-z0-9]+/', ' ', $lower)) . ' ';
+    }
+
+    /**
+     * Rank every candidate for one content location. Ordering decides what is
+     * offered FIRST, never what is offered at all: the only candidates left
+     * out are those sharing no word of substance, which the caller offers
+     * through the curriculum browser instead.
+     *
+     * Bands, best first: exact and in-branch, exact elsewhere, partial and
+     * in-branch, partial elsewhere. "Exact" means every significant word of
+     * the candidate is present; within a band a verbatim run of the whole
+     * title outranks the same words scattered through a long page. Title and
+     * body carry equal weight - the better of the two wins - because a book
+     * chapter is named "Combo 1" and says what it teaches only in its text.
+     *
+     * @param string $name Location title.
+     * @param string $bodytext Plain text of the location's content.
+     * @param array $candidates Candidates from content_candidates().
+     * @param array $inbranch UUIDs at or below the nearest anchor.
+     * @param array|null $rules Rule set, null for the active one.
+     * @return \stdClass[] Ranked hints, best first.
+     */
+    public static function content_rank(
+        string $name,
+        string $bodytext,
+        array $candidates,
+        array $inbranch = [],
+        ?array $rules = null
+    ): array {
+        $rules = $rules ?? self::rules();
+        $generic = $rules['genericwords'] ?? [];
+        $nametokens = self::expand_tokens(self::tokens($name), $rules);
+        $bodytokens = self::expand_tokens(self::tokens($bodytext), $rules);
+        // Unexpanded, so coverage measures the source's own words.
+        $namewords = array_diff(self::tokens($name), self::STOPWORDS);
+        $bodywords = array_diff(self::tokens($bodytext), self::STOPWORDS);
+        $haystack = self::flatten($name) . self::flatten($bodytext);
+        $ranked = [];
+        foreach ($candidates as $candidate) {
+            $words = array_diff($candidate->tokens, self::STOPWORDS);
+            if (!$words) {
+                continue;
+            }
+            $inname = self::matched_words($words, $nametokens, $rules);
+            $inbody = self::matched_words($words, $bodytokens, $rules);
+            $frombody = count($inbody) > count($inname);
+            $matched = $frombody ? $inbody : $inname;
+            // A title made only of teaching boilerplate matched nothing of substance.
+            if (!array_diff($matched, $generic)) {
+                continue;
+            }
+            $needle = self::flatten(self::strip_types((string) $candidate->node->title, $rules));
+            $phrase = \core_text::strlen(trim($needle)) > 0 && strpos($haystack, $needle) !== false;
+            $score = count($matched) / count($words);
+            $exact = $phrase || $score >= 1.0;
+            $near = isset($inbranch[$candidate->node->uuid]);
+            // How much of the source this candidate accounts for. Two equally exact
+            // candidates are separated by this, so a location named exactly after a
+            // node beats a passing mention in its body without privileging either
+            // source a priori.
+            $source = $frombody ? $bodywords : $namewords;
+            $coverage = $source ? count($matched) / count($source) : 0.0;
+            $ranked[] = (object) [
+                'candidate' => $candidate,
+                'score' => $score,
+                'coverage' => $coverage,
+                'frombody' => $frombody,
+                'phrase' => $phrase,
+                'exact' => $exact,
+                'inbranch' => $near,
+                'band' => ($exact ? 0 : 2) + ($near ? 0 : 1),
+            ];
+        }
+        usort($ranked, function ($a, $b) {
+            return [$a->band, $b->phrase, $b->score, $b->coverage, $b->frombody, $a->candidate->node->title]
+                <=> [$b->band, $a->phrase, $a->score, $a->coverage, $a->frombody, $b->candidate->node->title];
+        });
+        return $ranked;
+    }
+
+    /**
      * Lowercase whole-word tokens of the given texts, with unicode dashes
      * normalised and year-like tokens (2025, 202526, 25) dropped — years are
      * matched via the harmonised year, never as words.

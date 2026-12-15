@@ -390,6 +390,96 @@ final class matcher_test extends \advanced_testcase {
     }
 
     /**
+     * Build candidates from plain titles for the ranking tests.
+     *
+     * @param array $titles uuid => title.
+     * @return array Candidates shaped like content_candidates().
+     */
+    private function ranked_candidates(array $titles): array {
+        $candidates = [];
+        foreach ($titles as $uuid => $title) {
+            $candidates[] = (object) [
+                'node' => (object) ['uuid' => $uuid, 'title' => $title, 'role' => 'sessionoutcome'],
+                'tokens' => matcher::tokens($title),
+            ];
+        }
+        return $candidates;
+    }
+
+    /**
+     * Ranking never withholds: a combo chapter quoting several outcomes keeps
+     * every one of them, where the old body cap dropped the lot.
+     */
+    public function test_content_rank_keeps_every_exact_match(): void {
+        $rules = matcher::default_rules();
+        $titles = [
+            'a' => 'Identify the most prevalent pets in the UK',
+            'b' => 'Identify key species groups commonly registered as patients in UK veterinary practices',
+            'c' => 'State the main groups of dog and cat breeds',
+            'd' => 'Describe different breed characteristics',
+            'e' => 'Discuss the role of the veterinary nurse in practice',
+        ];
+        $candidates = $this->ranked_candidates($titles);
+        $body = implode(' ', array_slice(array_values($titles), 0, 4));
+        $ranked = matcher::content_rank('Combo 1', $body, $candidates, [], $rules);
+        $matched = array_map(fn($hint) => $hint->candidate->node->uuid, $ranked);
+        // Four verbatim outcomes: all four survive, and the unrelated fifth does not lead.
+        foreach (['a', 'b', 'c', 'd'] as $uuid) {
+            $this->assertContains($uuid, $matched);
+        }
+        $this->assertTrue($ranked[0]->exact);
+        $this->assertTrue($ranked[0]->phrase);
+    }
+
+    /**
+     * The nearest anchor orders equally good matches, but never buries an
+     * exact one behind a loose in-branch match.
+     */
+    public function test_content_rank_branch_priority(): void {
+        $rules = matcher::default_rules();
+        $candidates = $this->ranked_candidates([
+            'near' => 'Veterinary patients and species groups',
+            'far' => 'Identify the most prevalent pets in the UK',
+        ]);
+        $body = 'Identify the most prevalent pets in the UK. A note on veterinary patients.';
+        $ranked = matcher::content_rank('Combo 1', $body, $candidates, ['near' => true], $rules);
+        // The far candidate is verbatim and out of branch; the near one is in branch but partial.
+        $this->assertSame('far', $ranked[0]->candidate->node->uuid);
+        $this->assertTrue($ranked[0]->exact);
+        $this->assertFalse($ranked[1]->exact);
+
+        // With both exact, the in-branch one leads.
+        $both = $this->ranked_candidates([
+            'near' => 'Identify key species groups',
+            'far' => 'Identify the most prevalent pets in the UK',
+        ]);
+        $body = 'Identify key species groups. Identify the most prevalent pets in the UK.';
+        $ranked = matcher::content_rank('Combo 1', $body, $both, ['near' => true], $rules);
+        $this->assertSame('near', $ranked[0]->candidate->node->uuid);
+    }
+
+    /**
+     * Title and body carry equal weight: a chapter named "Combo 1" is matched
+     * entirely on its content, and boilerplate titles still carry nothing.
+     */
+    public function test_content_rank_body_equals_title(): void {
+        $rules = matcher::default_rules();
+        $candidates = $this->ranked_candidates([
+            'outcome' => 'Identify the most prevalent pets in the UK',
+            'generic' => 'Formative assessment',
+        ]);
+        $ranked = matcher::content_rank('Combo 1', 'Identify the most prevalent pets in the UK', $candidates, [], $rules);
+        $this->assertCount(1, $ranked);
+        $this->assertSame('outcome', $ranked[0]->candidate->node->uuid);
+        $this->assertTrue($ranked[0]->frombody);
+
+        // The same text in the name alone ranks identically.
+        $byname = matcher::content_rank('Identify the most prevalent pets in the UK', '', $candidates, [], $rules);
+        $this->assertSame('outcome', $byname[0]->candidate->node->uuid);
+        $this->assertSame($ranked[0]->score, $byname[0]->score);
+    }
+
+    /**
      * Body-text hints: the secondary signal reads a location's content, with
      * a stricter threshold and a minimum candidate-title length.
      */

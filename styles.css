@@ -183,6 +183,12 @@
     padding-left: 0.75rem;
     border-left: 3px solid #8f6eb0;
 }
+.curricmap-more > summary {
+    cursor: pointer;
+    color: #0f6cbf;
+    font-size: 0.9rem;
+    padding: 0.25rem 0;
+}
 .curricmap-browser {
     background: #f5f7fa;
     border: 2px solid #566b82;

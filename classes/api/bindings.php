@@ -236,6 +236,60 @@ class bindings {
     public static function resolve(array $location, ?string $relation = null): array {
         global $DB;
 
+        foreach (self::address_levels($location) as $conditions) {
+            if ($relation !== null) {
+                $conditions['relation'] = $relation;
+            }
+            $conditions['status'] = 'active';
+            $found = $DB->get_records('local_curricmap_binding', $conditions, 'sortorder ASC, id ASC');
+            if ($found) {
+                foreach ($found as $binding) {
+                    $binding->node = curriculum::node($binding->nodeuuid);
+                }
+                return array_values($found);
+            }
+        }
+        return [];
+    }
+
+    /**
+     * Every level that carries bindings, deepest first, rather than only the
+     * deepest one: the content matcher ranks by how near an anchor is, so it
+     * needs the whole chain from the sub-activity up to the course.
+     *
+     * @param array $location Location (courseid required unless category-only).
+     * @param string|null $relation Restrict to one relation, e.g. anchor.
+     * @return array[] Lists of binding records, nearest level first.
+     */
+    public static function resolve_chain(array $location, ?string $relation = null): array {
+        global $DB;
+
+        $chain = [];
+        foreach (self::address_levels($location) as $conditions) {
+            if ($relation !== null) {
+                $conditions['relation'] = $relation;
+            }
+            $conditions['status'] = 'active';
+            $found = $DB->get_records('local_curricmap_binding', $conditions, 'sortorder ASC, id ASC');
+            if ($found) {
+                foreach ($found as $binding) {
+                    $binding->node = curriculum::node($binding->nodeuuid);
+                }
+                $chain[] = array_values($found);
+            }
+        }
+        return $chain;
+    }
+
+    /**
+     * The lookup conditions for each level a location inherits from, deepest
+     * first: sub-activity, course module, section ancestors, course, then the
+     * course's category and its ancestors.
+     *
+     * @param array $location Location (courseid required unless category-only).
+     * @return array[] Database conditions per level.
+     */
+    private static function address_levels(array $location): array {
         $levels = [];
         if (!empty($location['cmid']) && !empty($location['component']) && !empty($location['subitemid'])) {
             $levels[] = ['courseid' => (int) $location['courseid'], 'cmid' => (int) $location['cmid'], 'component' => $location['component'],
@@ -267,20 +321,7 @@ class bindings {
             $levels[] = ['categoryid' => (int) $location['categoryid'], 'courseid' => null];
         }
 
-        foreach ($levels as $conditions) {
-            if ($relation !== null) {
-                $conditions['relation'] = $relation;
-            }
-            $conditions['status'] = 'active';
-            $found = $DB->get_records('local_curricmap_binding', $conditions, 'sortorder ASC, id ASC');
-            if ($found) {
-                foreach ($found as $binding) {
-                    $binding->node = curriculum::node($binding->nodeuuid);
-                }
-                return array_values($found);
-            }
-        }
-        return [];
+        return $levels;
     }
 
     /**

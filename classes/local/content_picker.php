@@ -28,6 +28,9 @@ use local_curricmap\api\resources;
  * @license https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class content_picker {
+    /** @var int Suggestions shown before the More control. */
+    const TOP_SUGGESTIONS = 3;
+
     /**
      * Readable labels split into the visible part and the tooltip detail.
      *
@@ -113,9 +116,18 @@ class content_picker {
      * @param array $pool Permitted candidates.
      * @param string $name Source title.
      * @param string $text Source text.
+     * @param bool $filtered Whether a curriculum type filter narrowed the pool.
      * @return string HTML.
      */
-    public static function editor(string $key, array $current, array $hints, array $pool, string $name, string $text): string {
+    public static function editor(
+        string $key,
+        array $current,
+        array $hints,
+        array $pool,
+        string $name,
+        string $text,
+        bool $filtered = false
+    ): string {
         $nodes = [];
         foreach ($pool as $candidate) {
             $nodes[$candidate->node->uuid] = $candidate->node;
@@ -166,14 +178,14 @@ class content_picker {
             }
             return self::candidate($key, $node, $labels[$node->uuid], $marker, $detail);
         };
-        $suggestions = '';
+        $blocks = [];
         foreach ($hints as $hint) {
             $node = $hint->candidate->node;
             // Outcomes appear beneath their suggested parent session, without being selected automatically.
             if (isset($byid[$node->parentid]) && $byid[$node->parentid]->candidate->node->role === 'session') {
                 continue;
             }
-            $suggestions .= $render($node);
+            $block = $render($node);
             if ($node->role === 'session') {
                 $children = '';
                 foreach ($pool as $candidate) {
@@ -183,11 +195,21 @@ class content_picker {
                     }
                 }
                 if ($children !== '') {
-                    $suggestions .= \html_writer::div($children, 'curricmap-related');
+                    $block .= \html_writer::div($children, 'curricmap-related');
                 }
             }
+            $blocks[] = $block;
         }
-        $suggestions = $suggestions ?: \html_writer::tag('p', get_string('contentmapping_nosuggestions', 'local_curricmap'));
+        // Nothing is withheld: the weaker matches move behind More rather than being dropped.
+        $suggestions = implode('', array_slice($blocks, 0, self::TOP_SUGGESTIONS));
+        $rest = array_slice($blocks, self::TOP_SUGGESTIONS);
+        if ($rest) {
+            $morelabel = get_string('contentmapping_moresuggestions', 'local_curricmap', count($rest));
+            $morebody = \html_writer::tag('summary', $morelabel) . implode('', $rest);
+            $suggestions .= \html_writer::tag('details', $morebody, ['class' => 'curricmap-more']);
+        }
+        $empty = $filtered ? 'contentmapping_nosuggestionsfiltered' : 'contentmapping_nosuggestions';
+        $suggestions = $suggestions ?: \html_writer::tag('p', get_string($empty, 'local_curricmap'));
         $out = \html_writer::div($choices, 'curricmap-selection');
         $summary = \html_writer::tag('summary', get_string('contentmapping_evidence', 'local_curricmap'));
         $out .= \html_writer::tag('details', $summary . $suggestions, ['open' => 'open']);
