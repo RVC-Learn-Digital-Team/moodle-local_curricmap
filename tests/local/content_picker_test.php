@@ -102,6 +102,9 @@ final class content_picker_test extends \advanced_testcase {
         $this->setUser($this->teacher);
         foreach ([$page, $other] as $module) {
             $result = save_content_mappings::execute($this->course->id, 'c' . $module->cmid, $wanted);
+            // The service validates its own return structure; calling execute() directly does not.
+            $returns = save_content_mappings::execute_returns();
+            $result = \core_external\external_api::clean_returnvalue($returns, $result);
             $this->assertEquals($wanted, array_column($result['mappings'], 'uuid'));
         }
         $result = save_content_mappings::execute($this->course->id, 'c' . $page->cmid, $wanted);
