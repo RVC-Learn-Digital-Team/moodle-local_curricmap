@@ -23,13 +23,37 @@
 import Ajax from 'core/ajax';
 import Fragment from 'core/fragment';
 import Templates from 'core/templates';
-import {getStrings} from 'core/str';
+import {getString, getStrings} from 'core/str';
 
 const states = new Map();
 let strings;
 
 /** @param {object} state Editor state. @returns {boolean} Whether the set differs from the saved set. */
 const changed = (state) => state.saved.size !== state.draft.size || [...state.saved.keys()].some((id) => !state.draft.has(id));
+
+/**
+ * Report progress or failure on one editor's status line.
+ *
+ * @param {HTMLElement} editor Editor element.
+ * @param {string} text Status text.
+ * @param {boolean} error Whether to style the line as an error.
+ */
+const feedback = (editor, text, error = false) => {
+    const status = editor.querySelector('[data-curricmap-save-status]');
+    status.textContent = text;
+    status.classList.toggle('text-danger', error);
+};
+
+/** Every editor carries a Save all button, so each one reflects the whole page's pending state. */
+const renderSaveAll = () => {
+    const pending = [...states.values()].some((state) => changed(state));
+    const saving = [...states.values()].some((state) => state.saving);
+    [...states.keys()].forEach((editor) => {
+        editor.querySelectorAll('[data-curricmap-save-all]').forEach((button) => {
+            button.disabled = saving || !pending;
+        });
+    });
+};
 
 /** @param {HTMLElement} editor Editor element. Update its controls and readable selection list. */
 const render = (editor) => {
@@ -65,6 +89,7 @@ const render = (editor) => {
         button.disabled = state.saving || selected;
         button.textContent = selected ? strings.selected : strings.pick;
     });
+    renderSaveAll();
 };
 
 /** @param {HTMLElement} root Newly rendered content. */
@@ -109,21 +134,79 @@ const updateCounts = (editor, delta) => {
 };
 
 /**
+ * Save one location's pending choices.
+ *
+ * @param {HTMLElement} editor Editor element.
+ * @param {HTMLElement} tree Content tree.
+ * @returns {Promise<boolean>} Whether the save succeeded.
+ */
+const save = async(editor, tree) => {
+    const state = states.get(editor);
+    state.saving = true;
+    render(editor);
+    feedback(editor, strings.saving);
+    try {
+        const response = await Ajax.call([{
+            methodname: 'local_curricmap_save_content_mappings',
+            args: {courseid: tree.dataset.courseid, key: editor.dataset.curricmapEditor,
+                nodeuuids: [...state.draft.keys()]}
+        }])[0];
+        updateCounts(editor, Number(response.mappings.length > 0) - Number(state.saved.size > 0));
+        state.saved = new Map(response.mappings.map(({uuid, label}) => [uuid, label]));
+        state.draft = new Map(state.saved);
+        feedback(editor, strings.saved);
+        return true;
+    } catch (error) {
+        feedback(editor, strings.savefailed + (error.message ? ' ' + error.message : ''), true);
+        return false;
+    } finally {
+        state.saving = false;
+        render(editor);
+    }
+};
+
+/**
+ * Save every loaded location that has pending changes.
+ *
+ * Each location gets its own request: Moodle rejects every remaining request in
+ * a batched call once one has failed, which would silently skip later items.
+ *
+ * @param {HTMLElement} editor Editor whose status line carries the summary.
+ * @param {HTMLElement} tree Content tree.
+ */
+const saveAll = async(editor, tree) => {
+    const pending = [...states.keys()].filter((target) => {
+        const state = states.get(target);
+        return changed(state) && !state.saving;
+    });
+    if (!pending.length) {
+        return;
+    }
+    feedback(editor, strings.savingall);
+    const results = [];
+    for (const target of pending) {
+        results.push(await save(target, tree));
+    }
+    const saved = results.filter((ok) => ok).length;
+    const failed = results.length - saved;
+    const summary = failed
+        ? await getString('contentmapping_saveallfailed', 'local_curricmap',
+            {saved, total: results.length, failed})
+        : await getString('contentmapping_savedall', 'local_curricmap', saved);
+    feedback(editor, summary, Boolean(failed));
+};
+
+/**
  * Bind the shared mapper's row-level controls.
  * @param {HTMLElement} tree Content tree.
  * @param {number} contextid Course context.
  */
 export const init = async(tree, contextid) => {
     const names = ['saved', 'unsaved', 'pending', 'remove', 'empty', 'selected', 'pick', 'saving', 'savefailed',
-        'cancelled', 'loading', 'loadfailed'];
+        'cancelled', 'loading', 'loadfailed', 'savingall'];
     const values = await getStrings(names.map((name) => ({key: 'contentmapping_' + name, component: 'local_curricmap'})));
     strings = Object.fromEntries(names.map((name, index) => [name, values[index]]));
     initRows(tree);
-    const feedback = (editor, text, error = false) => {
-        const status = editor.querySelector('[data-curricmap-save-status]');
-        status.textContent = text;
-        status.classList.toggle('text-danger', error);
-    };
     const browse = async(editor, root = '') => {
         const state = states.get(editor);
         const request = ++state.request;
@@ -165,24 +248,9 @@ export const init = async(tree, contextid) => {
             state.draft = new Map(state.saved);
             feedback(editor, strings.cancelled);
         } else if (button.matches('[data-curricmap-save]')) {
-            state.saving = true;
-            render(editor);
-            feedback(editor, strings.saving);
-            try {
-                const response = await Ajax.call([{
-                    methodname: 'local_curricmap_save_content_mappings',
-                    args: {courseid: tree.dataset.courseid, key: editor.dataset.curricmapEditor,
-                        nodeuuids: [...state.draft.keys()]}
-                }])[0];
-                updateCounts(editor, Number(response.mappings.length > 0) - Number(state.saved.size > 0));
-                state.saved = new Map(response.mappings.map(({uuid, label}) => [uuid, label]));
-                state.draft = new Map(state.saved);
-                feedback(editor, strings.saved);
-            } catch (error) {
-                feedback(editor, strings.savefailed + (error.message ? ' ' + error.message : ''), true);
-            } finally {
-                state.saving = false;
-            }
+            await save(editor, tree);
+        } else if (button.matches('[data-curricmap-save-all]')) {
+            await saveAll(editor, tree);
         } else if (button.matches('[data-curricmap-open-browser]')) {
             const panel = editor.querySelector('[data-curricmap-browser]');
             panel.hidden = !panel.hidden;

@@ -134,8 +134,12 @@ class content_picker {
         }
         $choices = \html_writer::tag('strong', get_string('contentmapping_choices', 'local_curricmap'));
         $choices .= \html_writer::div('', 'curricmap-choices', ['data-curricmap-choices' => '']);
+        $saveall = get_string('contentmapping_saveall', 'local_curricmap');
         $choices .= \html_writer::tag('button', get_string('savechanges'), [
             'type' => 'button', 'class' => 'btn btn-primary', 'data-curricmap-save' => '', 'disabled' => 'disabled',
+        ]) . ' ' . \html_writer::tag('button', $saveall, [
+            'type' => 'button', 'class' => 'btn btn-outline-primary', 'data-curricmap-save-all' => '',
+            'disabled' => 'disabled',
         ]) . ' ' . \html_writer::tag('button', get_string('cancel'), [
             'type' => 'button', 'class' => 'btn btn-secondary', 'data-curricmap-cancel' => '', 'disabled' => 'disabled',
         ]);

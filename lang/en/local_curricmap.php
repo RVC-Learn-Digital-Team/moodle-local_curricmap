@@ -312,6 +312,10 @@ $string['contentmapping_selected'] = 'Selected';
 $string['contentmapping_saving'] = 'Saving…';
 $string['contentmapping_savefailed'] = 'Could not save. Your choices are still here; please retry.';
 $string['contentmapping_cancelled'] = 'Changes cancelled. Saved mappings restored.';
+$string['contentmapping_saveall'] = 'Save all changes';
+$string['contentmapping_savingall'] = 'Saving all changed items…';
+$string['contentmapping_savedall'] = 'Saved changes to {$a} items.';
+$string['contentmapping_saveallfailed'] = 'Saved {$a->saved} of {$a->total} items; {$a->failed} could not be saved.';
 
 // Display names for the curriculum roles derived in derive.php (the stored
 // values stay the lower-case slugs; these are for display only).

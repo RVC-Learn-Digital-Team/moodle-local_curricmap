@@ -206,6 +206,9 @@ final class content_picker_test extends \advanced_testcase {
         // Evidence now rides in the candidate tooltip rather than its own line.
         $this->assertStringContainsString(get_string('contentmapping_source', 'local_curricmap'), $html);
         $this->assertStringContainsString('data-curricmap-save', $html);
+        // Every editor carries Save all so it is reachable without scrolling back to one place.
+        $this->assertStringContainsString('data-curricmap-save-all', $html);
+        $this->assertStringContainsString(get_string('contentmapping_saveall', 'local_curricmap'), $html);
         $this->assertStringNotContainsString('type="submit"', $html);
         // Opt-in synthetic browser fixtures. The caller creates this ignored repository-local directory.
         $output = dirname(__DIR__, 2) . '/test_results/content_picker_preview';
