@@ -179,6 +179,7 @@ class content_picker {
             return self::candidate($key, $node, $labels[$node->uuid], $marker, $detail);
         };
         $blocks = [];
+        $holdschoice = [];
         foreach ($hints as $hint) {
             $node = $hint->candidate->node;
             // Outcomes appear beneath their suggested parent session, without being selected automatically.
@@ -186,23 +187,32 @@ class content_picker {
                 continue;
             }
             $block = $render($node);
+            $shown = [$node->uuid];
             if ($node->role === 'session') {
                 $children = '';
                 foreach ($pool as $candidate) {
                     $child = $candidate->node;
                     if ((int) $child->parentid === (int) $node->id && $child->role === 'sessionoutcome') {
                         $children .= $render($child);
+                        $shown[] = $child->uuid;
                     }
                 }
                 if ($children !== '') {
                     $block .= \html_writer::div($children, 'curricmap-related');
                 }
             }
-            $blocks[] = $block;
+            $blocks[$node->uuid] = $block;
+            // A session carries its outcomes, so one saved outcome keeps the whole block visible.
+            $holdschoice[$node->uuid] = (bool) array_intersect($shown, array_keys($saved));
         }
         // Nothing is withheld: the weaker matches move behind More rather than being dropped.
-        $suggestions = implode('', array_slice($blocks, 0, self::TOP_SUGGESTIONS));
-        $rest = array_slice($blocks, self::TOP_SUGGESTIONS);
+        $suggestions = implode('', array_slice($blocks, 0, self::TOP_SUGGESTIONS, true));
+        $rest = array_slice($blocks, self::TOP_SUGGESTIONS, null, true);
+        // A saved choice ranked below the top never hides behind More, however many there are:
+        // a picked item missing from the list reads as lost.
+        $chosen = fn($uuid) => $holdschoice[$uuid];
+        $suggestions .= implode('', array_filter($rest, $chosen, ARRAY_FILTER_USE_KEY));
+        $rest = array_filter($rest, fn($uuid) => !$chosen($uuid), ARRAY_FILTER_USE_KEY);
         if ($rest) {
             $morelabel = get_string('contentmapping_moresuggestions', 'local_curricmap', count($rest));
             $morebody = \html_writer::tag('summary', $morelabel) . implode('', $rest);

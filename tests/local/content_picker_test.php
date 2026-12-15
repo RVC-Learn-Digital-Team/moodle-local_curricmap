@@ -224,4 +224,37 @@ final class content_picker_test extends \advanced_testcase {
             file_put_contents($output . '/strings.json', json_encode($strings));
         }
     }
+
+    /**
+     * A saved choice ranked below the top suggestions stays visible instead of hiding behind More.
+     */
+    public function test_saved_choices_are_never_behind_more(): void {
+        $strand = $this->nodes['strand'];
+        $exact = [];
+        foreach (['Demonstrate aseptic technique', 'Perform radiographic positioning', 'Calculate drug dosages'] as $title) {
+            $exact[] = $this->node('strandoutcome', $title, $strand);
+        }
+        $weak = $this->node('strandoutcome', 'Dispose of sharps safely', $strand);
+        $chosen = $this->node('strandoutcome', 'Maintain anaesthetic records', $strand);
+        $name = 'Clinical rotation briefing';
+        $text = 'Demonstrate aseptic technique. Perform radiographic positioning. Calculate drug dosages.'
+            . ' Work safely and keep accurate records.';
+        $pool = matcher::content_candidates([$this->nodes['year']->uuid], null, true);
+        $hints = contentmap::merged_hints($name, $text, $pool, matcher::rules());
+        $ranked = array_map(fn($hint) => $hint->candidate->node->uuid, $hints);
+        foreach ($exact as $node) {
+            $this->assertContains($node->uuid, array_slice($ranked, 0, content_picker::TOP_SUGGESTIONS));
+        }
+        $html = content_picker::editor('s1', [], $hints, $pool, $name, $text);
+        $more = strpos($html, 'curricmap-more');
+        $this->assertNotFalse($more, 'The weaker matches were dropped rather than moved behind More');
+        $this->assertGreaterThan($more, strpos($html, 'data-curricmap-pick="' . $chosen->uuid . '"'));
+        $current = [(object) ['nodeuuid' => $chosen->uuid]];
+        $html = content_picker::editor('s1', $current, $hints, $pool, $name, $text);
+        $more = strpos($html, 'curricmap-more');
+        $this->assertNotFalse($more, 'Hoisting the saved choice also emptied More');
+        $this->assertLessThan($more, strpos($html, 'data-curricmap-pick="' . $chosen->uuid . '"'));
+        // Only the saved choice is hoisted; an equally weak unsaved match stays behind More.
+        $this->assertGreaterThan($more, strpos($html, 'data-curricmap-pick="' . $weak->uuid . '"'));
+    }
 }
