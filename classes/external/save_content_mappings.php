@@ -95,7 +95,7 @@ class save_content_mappings extends external_api {
         $labels = content_picker::labels($nodes);
         $saved = [];
         foreach ($nodes as $node) {
-            $saved[] = ['uuid' => $node->uuid, 'label' => $labels[$node->uuid]['main']];
+            $saved[] = ['uuid' => $node->uuid, 'label' => $labels[$node->uuid]];
         }
         return ['mappings' => $saved];
     }
