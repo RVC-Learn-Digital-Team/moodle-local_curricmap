@@ -198,7 +198,9 @@ final class content_picker_test extends \advanced_testcase {
         foreach (['session', 'one', 'two', 'related'] as $key) {
             $this->assertStringContainsString('data-curricmap-pick="' . $this->nodes[$key]->uuid . '"', $html);
         }
-        $this->assertStringContainsString(get_string('contentmapping_relatedoutcome', 'local_curricmap'), $html);
+        $this->assertStringContainsString(get_string('contentmapping_notextmatch', 'local_curricmap'), $html);
+        $this->assertStringContainsString(get_string('contentmapping_textmatch', 'local_curricmap'), $html);
+        // Evidence now rides in the candidate tooltip rather than its own line.
         $this->assertStringContainsString(get_string('contentmapping_source', 'local_curricmap'), $html);
         $this->assertStringContainsString('data-curricmap-save', $html);
         $this->assertStringNotContainsString('type="submit"', $html);

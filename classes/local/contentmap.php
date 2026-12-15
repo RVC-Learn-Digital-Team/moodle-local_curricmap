@@ -83,10 +83,35 @@ class contentmap {
      */
     public static function label(\stdClass $node, ?string $yeartitle = null): string {
         $year = preg_match('/_(20\d\d)_\d\d_/', $node->uuid, $matches) ? ' - ' . $matches[1] : '';
-        $code = !empty($node->code) ? ' (' . $node->code . ')' : '';
         $of = ($yeartitle !== null && $yeartitle !== '' && $yeartitle !== $node->title)
             ? ' - ' . $yeartitle : '';
-        return $node->title . $code . ' [' . $node->role . ']' . $of . $year;
+        return self::label_main($node) . $of . $year;
+    }
+
+    /**
+     * Title, Sofia code and readable role, without the year context.
+     *
+     * @param \stdClass $node Node record.
+     * @return string
+     */
+    public static function label_main(\stdClass $node): string {
+        $code = !empty($node->code) ? ' (' . $node->code . ')' : '';
+        return $node->title . $code . ' [' . self::role_label((string) $node->role) . ']';
+    }
+
+    /**
+     * Readable name for a derived curriculum role.
+     *
+     * The stored value stays the lower-case slug from derive.php; an unknown
+     * role falls back to that slug rather than showing nothing.
+     *
+     * @param string $role Role slug.
+     * @return string
+     */
+    public static function role_label(string $role): string {
+        $manager = get_string_manager();
+        return $manager->string_exists('role_' . $role, 'local_curricmap')
+            ? get_string('role_' . $role, 'local_curricmap') : $role;
     }
 
     /**

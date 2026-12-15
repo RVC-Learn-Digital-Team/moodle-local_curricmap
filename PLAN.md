@@ -1150,6 +1150,49 @@ modality priors, outcome-to-body matching at scale, course-structure positional
 matching, two-way adversarial confirmation, grouping delegated sections under
 their parent row, grouplabel/unit filtering.
 
+### Content mapper readability — agreed and SHIPPED in v0.38.0 (2026-12-11)
+
+Brian's review of the v0.37.x content mapper on rvc-vle-test. All items agreed
+in discussion before building.
+
+- [x] Border weights inverted: the section/chapter container now carries the
+      heavy line (2px #a5adb5) and the match editor inside it recedes to
+      1px #dee2e6. Previously the container was lighter than its own contents.
+- [x] Suggestion labels split. Visible: title, Sofia code and readable role.
+      Tooltip: year, curriculum ancestry, and the matched source text, which
+      used to occupy a line of its own under every candidate.
+- [x] Match state reduced to "Text match" / "No text match", right-aligned
+      between the candidate text and the Pick button. Replaces the sentence
+      "Related outcome of the suggested session (no direct text match)", which
+      repeated under every child outcome.
+- [x] Activity rows show Moodle's own activity icon before the type name, and
+      the caption is legible rather than `small text-muted`.
+- [x] Selecting sections and pressing Go renders those sections already open,
+      with children inline. The lazy fetch is driven by the details toggle
+      event, which never fires for a branch that loads open, so the children
+      are rendered server-side and the branch marked loaded.
+- [x] Filters renamed to say which side they act on: "Moodle Activity Types"
+      (Moodle content) and "Sofia Curriculum Types" (what may be suggested).
+      Both now list readable names instead of internal slugs, and are enhanced
+      with core/form-autocomplete so entries can be deselected.
+- [x] Role display names added for the derive.php vocabulary, Title Case, two
+      words where the role is two words (Session Outcome, Strand Outcome,
+      Programme Outcome). Stored values remain the lower-case slugs.
+
+Open, raised but not agreed:
+
+- [ ] Collapse a matched session's child outcomes behind a count. Raised when
+      one session produced five full-height rows; left expanded for now.
+- [ ] Near-duplicate strand suggestions (e.g. AAHW 1 and AAHW 2 with identical
+      evidence) double the height without adding information. Decide whether to
+      group or cap them.
+- [ ] A title tooltip is invisible on touch and unreachable by keyboard. Now
+      that it carries information rather than decoration, decide whether an
+      accessible disclosure is needed.
+- [ ] Sofia subtypes appear in the curriculum filter qualified as
+      "{subtype} (Sofia subtype)", because a subtype and the role derived from
+      it would otherwise render as the same word. Confirm the wording.
+
 ### Coverage reporting and access — raised 2026-12-11
 
 - [ ] `coverage.php` needs much better reporting. Today it is a thin summary;

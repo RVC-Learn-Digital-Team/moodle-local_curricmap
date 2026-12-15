@@ -29,10 +29,13 @@ use local_curricmap\api\resources;
  */
 class content_picker {
     /**
-     * Readable labels with curriculum ancestry, including programme and session.
+     * Readable labels split into the visible part and the tooltip detail.
+     *
+     * The detail carries the year and the curriculum ancestry, including
+     * programme and session, so the visible label stays one line.
      *
      * @param array $nodes Curriculum nodes.
-     * @return array UUID => label.
+     * @return array UUID => ['main' => string, 'detail' => string].
      */
     public static function labels(array $nodes): array {
         global $DB;
@@ -60,7 +63,10 @@ class content_picker {
                     $path[] = $ancestors[$id]->title;
                 }
             }
-            $labels[$node->uuid] = contentmap::label($node) . ($path ? ' — ' . implode(' › ', $path) : '');
+            $year = preg_match('/_(20\d\d)_\d\d_/', $node->uuid, $matches) ? $matches[1] : '';
+            $trail = $path ? implode(' › ', $path) : '';
+            $detail = trim($year . ($year !== '' && $trail !== '' ? ' — ' : '') . $trail);
+            $labels[$node->uuid] = ['main' => contentmap::label_main($node), 'detail' => $detail];
         }
         return $labels;
     }
@@ -70,17 +76,32 @@ class content_picker {
      *
      * @param string $key Content row key.
      * @param \stdClass $node Candidate.
-     * @param string $label Full label.
-     * @param string $evidence Escaped/formatted evidence.
+     * @param array $label Label parts: main (visible) and detail (tooltip).
+     * @param string $marker Short match state shown before the Pick button.
+     * @param string $detail Tooltip text; empty for no tooltip.
      * @return string HTML.
      */
-    private static function candidate(string $key, \stdClass $node, string $label, string $evidence = ''): string {
+    private static function candidate(
+        string $key,
+        \stdClass $node,
+        array $label,
+        string $marker = '',
+        string $detail = ''
+    ): string {
         $button = \html_writer::tag('button', get_string('contentmapping_pick', 'local_curricmap'), [
             'type' => 'button', 'class' => 'btn btn-outline-primary btn-sm',
-            'data-curricmap-pick' => $node->uuid, 'data-curricmap-key' => $key, 'data-curricmap-picklabel' => $label,
+            'data-curricmap-pick' => $node->uuid, 'data-curricmap-key' => $key,
+            'data-curricmap-picklabel' => $label['main'],
         ]);
-        $content = \html_writer::div(s($label) . $evidence, 'curricmap-candidate-text') . $button;
-        return \html_writer::div($content, 'curricmap-candidate');
+        $textattrs = ['class' => 'curricmap-candidate-text'];
+        if ($detail !== '') {
+            $textattrs['title'] = $detail;
+        }
+        $content = \html_writer::tag('div', s($label['main']), $textattrs);
+        if ($marker !== '') {
+            $content .= \html_writer::span(s($marker), 'curricmap-candidate-marker small text-muted');
+        }
+        return \html_writer::div($content . $button, 'curricmap-candidate');
     }
 
     /**
@@ -109,7 +130,7 @@ class content_picker {
         $saved = [];
         foreach ($current as $binding) {
             $saved[$binding->nodeuuid] = ['uuid' => $binding->nodeuuid,
-                'label' => $labels[$binding->nodeuuid] ?? $binding->nodeuuid];
+                'label' => $labels[$binding->nodeuuid]['main'] ?? $binding->nodeuuid];
         }
         $choices = \html_writer::tag('strong', get_string('contentmapping_choices', 'local_curricmap'));
         $choices .= \html_writer::div('', 'curricmap-choices', ['data-curricmap-choices' => '']);
@@ -125,6 +146,7 @@ class content_picker {
         }
         $render = function ($node) use ($key, $byid, $labels, $name, $text): string {
             $hint = $byid[$node->id] ?? null;
+            $detail = $labels[$node->uuid]['detail'];
             if ($hint) {
                 $source = empty($hint->frombody) ? $name : $text;
                 $needle = matcher::strip_types($node->title, matcher::rules());
@@ -132,11 +154,13 @@ class content_picker {
                 if ($position !== false && $position > 80) {
                     $source = '…' . \core_text::substr($source, $position - 80);
                 }
+                $marker = get_string('contentmapping_textmatch', 'local_curricmap');
                 $evidence = get_string('contentmapping_source', 'local_curricmap') . ': ' . shorten_text($source, 240);
+                $detail = $detail === '' ? $evidence : $detail . "\n" . $evidence;
             } else {
-                $evidence = get_string('contentmapping_relatedoutcome', 'local_curricmap');
+                $marker = get_string('contentmapping_notextmatch', 'local_curricmap');
             }
-            return self::candidate($key, $node, $labels[$node->uuid], \html_writer::div(s($evidence), 'small mt-1'));
+            return self::candidate($key, $node, $labels[$node->uuid], $marker, $detail);
         };
         $suggestions = '';
         foreach ($hints as $hint) {
@@ -221,7 +245,7 @@ class content_picker {
         }
         $labels = self::labels($nodes);
         foreach ($nodes as $node) {
-            $entry = self::candidate($key, $node, $labels[$node->uuid]);
+            $entry = self::candidate($key, $node, $labels[$node->uuid], '', $labels[$node->uuid]['detail']);
             if (!in_array($node->role, ['sessionoutcome', 'strandoutcome']) && $node->uuid !== $rootuuid) {
                 $entry .= \html_writer::tag('button', get_string('contentmapping_browsechildren', 'local_curricmap'), [
                     'type' => 'button', 'class' => 'btn btn-link btn-sm', 'data-curricmap-drill' => $node->uuid,

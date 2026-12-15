@@ -35,9 +35,9 @@ $string['contentmapping_chaptercounts'] = '{$a->chapters} chapters, {$a->chapter
 $string['contentmapping_counts'] = '{$a->activities} activities, {$a->mapped} mapped';
 $string['contentmapping_coursesearch'] = 'Find a course by name or ID number';
 $string['contentmapping_currentcourse'] = 'Course: {$a} — switch:';
-$string['contentmapping_filternodetypes'] = 'Strand types';
+$string['contentmapping_filternodetypes'] = 'Sofia Curriculum Types';
 $string['contentmapping_filtersections'] = 'Sections';
-$string['contentmapping_filtertypes'] = 'Module types';
+$string['contentmapping_filtertypes'] = 'Moodle Activity Types';
 $string['contentmapping_help'] = 'Open sections to review their text, nested content and suggested curriculum matches. Select matches and apply them. Show all reveals the hierarchy; Expand all also opens the text. Section mappings provide context for suggestions, while explicit content mappings remain distinct.';
 $string['contentmapping_housekeeping'] = 'Housekeeping';
 $string['contentmapping_intro'] = 'Map one course\'s sections and activities to curriculum nodes. Pick a course to begin — it needs a central match first.';
@@ -293,7 +293,9 @@ $string['contentmapping_waitforaffiliation'] = 'A site administrator must map th
 // Per-location mapping review and save controls.
 $string['contentmapping_choices'] = 'Mappings for this item';
 $string['contentmapping_source'] = 'Matched source text';
-$string['contentmapping_relatedoutcome'] = 'Related outcome of the suggested session (no direct text match)';
+$string['contentmapping_subtypeoption'] = '{$a} (Sofia subtype)';
+$string['contentmapping_notextmatch'] = 'No text match';
+$string['contentmapping_textmatch'] = 'Text match';
 $string['contentmapping_nosuggestions'] = 'No suggestions from this text. Search More curriculum to choose matches.';
 $string['contentmapping_search'] = 'Search this course’s curriculum by title or code';
 $string['contentmapping_searchresults'] = 'Search results across all mapped curriculum for this course';
@@ -310,3 +312,16 @@ $string['contentmapping_selected'] = 'Selected';
 $string['contentmapping_saving'] = 'Saving…';
 $string['contentmapping_savefailed'] = 'Could not save. Your choices are still here; please retry.';
 $string['contentmapping_cancelled'] = 'Changes cancelled. Saved mappings restored.';
+
+// Display names for the curriculum roles derived in derive.php (the stored
+// values stay the lower-case slugs; these are for display only).
+$string['role_assessment'] = 'Assessment';
+$string['role_group'] = 'Group';
+$string['role_other'] = 'Other';
+$string['role_programmeoutcome'] = 'Programme Outcome';
+$string['role_session'] = 'Session';
+$string['role_sessionoutcome'] = 'Session Outcome';
+$string['role_strand'] = 'Strand';
+$string['role_strandoutcome'] = 'Strand Outcome';
+$string['role_unit'] = 'Unit';
+$string['role_year'] = 'Year';

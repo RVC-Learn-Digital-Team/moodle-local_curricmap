@@ -74,7 +74,7 @@
     align-items: center;
 }
 .curricmap-branch {
-    border: 1px solid #dee2e6;
+    border: 2px solid #a5adb5;
     border-radius: 0.4rem;
     padding: 0.75rem;
     margin: 0.5rem 0;
@@ -135,7 +135,7 @@
     margin-top: 1rem;
 }
 .curricmap-editor {
-    border: 1px solid #a5adb5;
+    border: 1px solid #dee2e6;
     border-radius: 0.35rem;
     padding: 1rem;
     overflow-wrap: anywhere;
@@ -159,6 +159,21 @@
 .curricmap-choice-status {
     color: #324958;
     max-width: 12rem;
+}
+.curricmap-candidate-marker {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    align-self: center;
+}
+.curricmap-modicon {
+    width: 16px;
+    height: 16px;
+    margin-right: 0.35rem;
+    vertical-align: text-bottom;
+}
+.curricmap-modtype {
+    font-size: 0.85rem;
+    color: #324958;
 }
 .curricmap-choices {
     margin: 0.5rem 0;

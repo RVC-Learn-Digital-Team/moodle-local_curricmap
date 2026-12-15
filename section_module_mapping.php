@@ -129,6 +129,10 @@ if ($unbind && $courseid && confirm_sesskey()) {
 }
 
 $typetosearch = get_string('coursemapping_typetosearch', 'local_curricmap');
+foreach (['sections', 'types', 'ntypes'] as $filterid) {
+    $enhance = ['#curricmap-filter-' . $filterid, false, '', $typetosearch];
+    $PAGE->requires->js_call_amd('core/form-autocomplete', 'enhance', $enhance);
+}
 $PAGE->requires->js_call_amd('local_curricmap/content_mapping', 'init', [$context->id, $focuscm]);
 
 echo $OUTPUT->header();
@@ -241,10 +245,10 @@ echo html_writer::end_div();
 $presenttypes = [];
 foreach ($modinfo->cms as $cm) {
     if ($cm->modname !== 'subsection') {
-        $presenttypes[$cm->modname] = $cm->modname;
+        $presenttypes[$cm->modname] = get_string('modulename', $cm->modname);
     }
 }
-ksort($presenttypes);
+asort($presenttypes);
 echo html_writer::start_div('curricmap-filter');
 $typeslabel = get_string('contentmapping_filtertypes', 'local_curricmap');
 echo html_writer::tag('label', $typeslabel, ['for' => 'curricmap-filter-types']);
@@ -256,12 +260,13 @@ echo html_writer::end_div();
 // below this course's matches.
 $ntoptions = [];
 foreach ($fullpool as $candidate) {
-    $ntoptions[$candidate->node->role] = $candidate->node->role;
+    $ntoptions[$candidate->node->role] = contentmap::role_label($candidate->node->role);
     if (!empty($candidate->node->subtype)) {
-        $ntoptions[$candidate->node->subtype] = $candidate->node->subtype;
+        $subtype = $candidate->node->subtype;
+        $ntoptions[$subtype] = get_string('contentmapping_subtypeoption', 'local_curricmap', $subtype);
     }
 }
-ksort($ntoptions);
+asort($ntoptions);
 echo html_writer::start_div('curricmap-filter');
 $ntypeslabel = get_string('contentmapping_filternodetypes', 'local_curricmap');
 echo html_writer::tag('label', $ntypeslabel, ['for' => 'curricmap-filter-ntypes']);
@@ -298,7 +303,7 @@ foreach ($sections as $section) {
     if ($sectionids && !in_array((int) $section->id, $sectionids)) {
         continue;
     }
-    echo $tree->section($section);
+    echo $tree->section($section, (bool) $sectionids);
 }
 echo html_writer::end_tag('div');
 echo $OUTPUT->footer();

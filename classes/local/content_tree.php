@@ -135,9 +135,10 @@ class content_tree {
      * A section branch. Children load on first opening and remain in the form.
      *
      * @param \section_info $section Section.
+     * @param bool $expanded Render open with its children inline.
      * @return string
      */
-    public function section(\section_info $section): string {
+    public function section(\section_info $section, bool $expanded = false): string {
         $key = 's' . $section->id;
         $name = get_section_name($this->course, $section);
         $tally = $this->counts[$section->id];
@@ -158,8 +159,17 @@ class content_tree {
         $row = $this->row($key, $name, $url, $body, $text, $address, $this->buckets[0][$section->id] ?? []);
         $attrs = ['data-curricmap-branch' => $key, 'data-sectionid' => $section->id,
             'class' => 'curricmap-branch', 'id' => 'curricmap-' . $key];
+        // Rendering the children here marks the branch loaded: the lazy fetch is
+        // driven by the details toggle event, which never fires for an open branch.
+        $children = '';
+        if ($expanded) {
+            $attrs['open'] = 'open';
+            $attrs['data-loaded'] = '1';
+            $children = $this->children((int) $section->id);
+        }
+        $childattrs = ['data-curricmap-children' => $section->id];
         return \html_writer::tag('details', \html_writer::tag('summary', $heading) . $row
-            . \html_writer::div('', 'curricmap-children', ['data-curricmap-children' => $section->id]), $attrs);
+            . \html_writer::div($children, 'curricmap-children', $childattrs), $attrs);
     }
 
     /**
@@ -213,7 +223,9 @@ class content_tree {
         $name = content_to_text($name, FORMAT_HTML);
         $row = $this->row('c' . $cm->id, $name, $cm->url, $body, contentmap::body_text($cm),
             $address, $this->buckets[1][$cm->id] ?? [], in_array($cm->modname, $this->mappable));
-        $type = \html_writer::span(s(get_string('modulename', $cm->modname)), 'small text-muted');
+        $iconattrs = ['src' => $cm->get_icon_url()->out(false), 'alt' => '', 'class' => 'curricmap-modicon'];
+        $icon = \html_writer::empty_tag('img', $iconattrs);
+        $type = \html_writer::span($icon . s(get_string('modulename', $cm->modname)), 'curricmap-modtype');
         if (!$cm->visible) {
             $type .= ' ' . \html_writer::span(get_string('hidden'), 'badge badge-secondary');
         }
